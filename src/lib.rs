@@ -22,7 +22,9 @@ pub fn format(fmt: &str, args: &[String]) -> String {
                 'f' => out.push('\x0c'),
                 'v' => out.push('\x0b'),
                 '\\' => out.push('\\'),
-                '0'..='7' => {
+                '0' => {
+                    // \0ooo — up to three octal digits after the '0' introducer
+                    i += 1;
                     let mut val = 0u32;
                     let mut n = 0;
                     while n < 3 && i < chars.len() && ('0'..='7').contains(&chars[i]) {
@@ -31,7 +33,7 @@ pub fn format(fmt: &str, args: &[String]) -> String {
                         n += 1;
                     }
                     i -= 1;
-                    if let Some(ch) = char::from_u32(val) {
+                    if let Some(ch) = char::from_u32(val & 0xff) {
                         out.push(ch);
                     }
                 }
@@ -122,7 +124,9 @@ pub fn format(fmt: &str, args: &[String]) -> String {
                             't' => s.push('\t'),
                             'r' => s.push('\r'),
                             '\\' => s.push('\\'),
-                            '0'..='7' => {
+                            '0' => {
+                                // \0ooo — up to three octal digits
+                                j += 1;
                                 let mut val = 0u32;
                                 let mut n = 0;
                                 while n < 3 && j < ac.len() && ('0'..='7').contains(&ac[j]) {
@@ -131,7 +135,7 @@ pub fn format(fmt: &str, args: &[String]) -> String {
                                     n += 1;
                                 }
                                 j -= 1;
-                                if let Some(ch) = char::from_u32(val) {
+                                if let Some(ch) = char::from_u32(val & 0xff) {
                                     s.push(ch);
                                 }
                             }
@@ -170,7 +174,7 @@ pub fn format(fmt: &str, args: &[String]) -> String {
                     _ => format!("{:o}", n),
                 };
                 let s = apply_prec_num(digits, prec, hash, spec);
-                out.push_str(&pad(s, w, minus, '0', zero));
+                out.push_str(&pad(s, w, minus, ' ', zero));
             }
             'f' | 'F' | 'e' | 'E' | 'g' | 'G' => {
                 let n: f64 = arg.parse().unwrap_or(0.0);
@@ -236,7 +240,7 @@ fn format_int(
     let mut digits = if unsigned {
         format!("{}", n as u64)
     } else {
-        format!("{}", n.abs())
+        format!("{}", n.unsigned_abs())
     };
     if let Some(p) = prec {
         while digits.len() < p {
@@ -248,17 +252,25 @@ fn format_int(
     }
     let sign = if unsigned || n >= 0 {
         if plus {
-            "+".to_string()
+            "+"
         } else if space {
-            " ".to_string()
+            " "
         } else {
-            String::new()
+            ""
         }
     } else {
-        "-".to_string()
+        "-"
     };
-    let body = format!("{sign}{digits}");
-    pad(body, w, minus, '0', zero)
+    // Zero padding is inserted between the sign and the digits, and is
+    // ignored when a precision or left-adjustment is given (POSIX).
+    if zero && !minus && prec.is_none() {
+        let cur = sign.len() + digits.len();
+        if cur < w {
+            digits = format!("{}{digits}", "0".repeat(w - cur));
+        }
+        return format!("{sign}{digits}");
+    }
+    pad(format!("{sign}{digits}"), w, minus, ' ', false)
 }
 
 fn apply_prec_num(digits: String, prec: Option<usize>, hash: bool, spec: char) -> String {
