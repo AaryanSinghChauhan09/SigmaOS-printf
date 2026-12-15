@@ -509,7 +509,13 @@ fn apply_grouping(body: &mut Vec<u8>) {
         i += 1;
     }
     let end = i;
-    let nd = end - start;
+    // glibc groups only the significant digits: leading zeros produced
+    // by precision padding are never separated.
+    let mut gs = start;
+    while gs < end && body[gs] == b'0' {
+        gs += 1;
+    }
+    let nd = end - gs;
     if nd <= 1 {
         return;
     }
@@ -519,7 +525,7 @@ fn apply_grouping(body: &mut Vec<u8>) {
     let mut gi = 0usize;
     while remaining > sizes[gi.min(sizes.len() - 1)] {
         remaining -= sizes[gi.min(sizes.len() - 1)];
-        seps.push(start + remaining as usize);
+        seps.push(gs + remaining as usize);
         gi += 1;
     }
     if seps.is_empty() {
@@ -527,8 +533,8 @@ fn apply_grouping(body: &mut Vec<u8>) {
     }
     seps.sort_unstable();
     let mut out = Vec::with_capacity(body.len() + seps.len() * sep.len());
-    out.extend_from_slice(&body[..start]);
-    let mut idx = start;
+    out.extend_from_slice(&body[..gs]);
+    let mut idx = gs;
     // seps are ascending positions within body
     for &sp in &seps {
         out.extend_from_slice(&body[idx..sp]);
@@ -1067,9 +1073,10 @@ fn strtold(s: &[u8]) -> (Ld, usize, bool) {
         }
     }
 
-    // no conversion: endptr = original string start (index 0)
+    // no conversion: endptr = original string start (index 0);
+    // the sign is not applied when there is no subject sequence.
     let _ = start_digits;
-    (Ld::zero(neg), 0, false)
+    (Ld::zero(false), 0, false)
 }
 
 // ------------------------------------------------------------------
@@ -1618,10 +1625,11 @@ impl Engine {
 
     /// libc printf fails the whole conversion (EOVERFLOW -> stream
     /// error -> "write error" at exit) when a literal or '*' width or
-    /// precision exceeds INT_MAX. The directive emits nothing.
+    /// precision leaves no room under INT_MAX (glibc needs value+2).
+    /// The directive emits nothing.
     fn spec_over(&self, spec: &Spec) -> bool {
-        spec.width.map_or(false, |w| w > i32::MAX as i64)
-            || spec.prec.map_or(false, |p| p > i32::MAX as i64)
+        const LIMIT: i64 = i32::MAX as i64 - 1;
+        spec.width.is_some_and(|w| w >= LIMIT) || spec.prec.is_some_and(|p| p >= LIMIT)
     }
 
     /// Integer conversion body: digits in base, precision zero-fill,
@@ -1993,6 +2001,10 @@ impl Engine {
     /// Returns (neg, body_without_sign, nan_or_inf).
     fn float_body(&mut self, conv: u8, spec: &Spec, arg: &[u8]) -> (bool, Vec<u8>, bool) {
         let ld = self.vstrtold(arg);
+        if self.spec_over(spec) {
+            self.write_error = true;
+            return (false, Vec::new(), false);
+        }
         let upper = conv.is_ascii_uppercase();
         let c = conv.to_ascii_lowercase();
         let prec = spec.prec; // Option<i64>, None -> default per conv
@@ -2076,12 +2088,10 @@ impl Engine {
 
     /// Emit a float directive with sign + padding.
     fn emit_float(&mut self, conv: u8, spec: &Spec, arg: &[u8]) {
-        if self.spec_over(spec) {
-            self.write_error = true;
-            return;
-        }
-
         let (neg, body, nan_inf) = self.float_body(conv, spec, arg);
+        if self.spec_over(spec) {
+            return; // float_body already flagged write_error
+        }
         let mut out_body = Vec::new();
         let sp = self.sign_prefix(spec, neg);
         if sp != 0 {
@@ -2175,7 +2185,15 @@ impl Engine {
                 break;
             }
             match fmt[*i] {
-                b'I' | b'\'' => {
+                b'I' => {
+                    // alternative-digits flag: same ok[] restriction
+                    // as '\'', but does NOT request grouping.
+                    for &c in b"aAceEosxX".iter() {
+                        ok[c as usize] = false;
+                    }
+                    *i += 1;
+                }
+                b'\'' => {
                     for &c in b"aAceEosxX".iter() {
                         ok[c as usize] = false;
                     }
