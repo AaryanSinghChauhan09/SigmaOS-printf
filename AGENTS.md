@@ -36,3 +36,7 @@ cargo fmt --check
 - Differential contract: stdout bytes and exit codes must stay
   byte-identical to GNU printf 9.4; extend the fuzz corpus in
   tests/ when adding conversions.
+
+## Repository Skill
+
+- Read `.agents/skills/sigmaos-printf-maintenance/SKILL.md` before changing code, tests, manifests, or documentation.
