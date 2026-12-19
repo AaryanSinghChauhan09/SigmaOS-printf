@@ -1,6 +1,6 @@
 ---
 name: sigmaos-printf-maintenance
-description: Maintain SigmaOS-printf (system): printf(1)-compatible formatted output
+description: "Maintain SigmaOS-printf (system): printf(1)-compatible formatted output"
 ---
 
 # SigmaOS-printf Maintenance & Parity Skill
