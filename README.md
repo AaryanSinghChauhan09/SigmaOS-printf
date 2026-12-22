@@ -9,7 +9,7 @@ quotearg diagnostics.
 - **Engine:** printf
 - **Tier:** 2
 - **Language:** Rust
-- **Provides:** printf
+- **Provides:** `printf`
 
 ## Supported surface
 
