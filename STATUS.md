@@ -15,7 +15,7 @@
 
 ## Contract
 
-- Provides:  printf
+- Provides:  `printf`
 - Depends on:  
 - Interconnect hook: `tools-sigmaos.sh`
 
