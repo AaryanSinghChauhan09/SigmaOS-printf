@@ -1,6 +1,6 @@
 # SigmaOS-printf
 
-printf(1)-compatible formatted output — faithful port of GNU coreutils
+printf(1)-compatible formatted output — SigmaOS-native implementation
 `printf`: format-string engine with C conversion specifications, escape
 sequences, `%b`/`%q`, exact long-double float formatting, and gnulib
 quotearg diagnostics.
