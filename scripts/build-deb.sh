@@ -89,7 +89,7 @@ Section: utils
 Priority: optional
 Depends: libc6
 Description: printf(1)-compatible formatted output
- printf(1)-compatible formatted output
+ SigmaOS component: printf(1)-compatible formatted output
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
