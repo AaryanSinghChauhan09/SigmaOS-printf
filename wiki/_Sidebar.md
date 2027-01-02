@@ -1,6 +1,7 @@
 ## SigmaOS-printf
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-printf — Development Plan
 - [printf_Wiki](printf_Wiki.md) — SigmaOS-printf Component Wiki
 
 ## Fleet
