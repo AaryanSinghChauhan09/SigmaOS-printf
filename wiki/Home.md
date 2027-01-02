@@ -53,7 +53,7 @@ exit codes.
 
 ## License
 
-GPL-3.0-or-later — see [LICENSE](LICENSE).
+GPL-3.0-or-later — see [LICENSE](../LICENSE).
 
 ## What's next
 
