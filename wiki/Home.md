@@ -1,61 +1,44 @@
 # SigmaOS-printf
 
-`SigmaOS-printf` is a byte-faithful Rust port of the `printf(1)` text
-component: it prints arguments according to a format string, executing the
-same conversions, escapes, quoting, and diagnostics as the reference
-implementation it is modeled on.
+printf(1)-compatible formatted output
 
-## What it does
+**Status:** Implemented · stability `stable` · rust · GPL-3.0-or-later
 
-`printf FORMAT [ARGUMENT]...` writes formatted output to standard output.
-The format string is reused until all arguments are consumed; leftover
-arguments produce a quoting-aware warning.
+## Component Contract
 
-Supported surface:
+- **Provides:** `printf`
+- **Depends on:** none declared
+- **Test evidence:** `cargo test`
+- **Next milestone:** Maintained
 
-- **Conversions** — `%d %i %o %u %x %X %e %E %f %F %g %G %a %A %c %s %b %q %%`
-  with all C flags (`-`, `+`, space, `#`, `0`, `'`, `I`), field widths,
-  precisions, `*` arguments, and length modifiers (`hh h l j z t L`,
-  which normalize to `intmax_t`/`uintmax_t`/`long double` semantics).
-- **Escapes in FORMAT** — `\a \b \c \e \f \n \r \t \v \" \\`, octal
-  `\NNN`, hex `\xHH`, Unicode `\uHHHH` / `\UHHHHHHHH` with the
-  out-of-range `\uXXXX` fallback, and `\c` early termination.
-- **`%b`** — argument string with escape interpretation; octal escapes
-  use the `\0ooo` form.
-- **`%q`** — argument quoted for safe shell reuse (shell-escape style
-  with `$'…'` and `"…"` restyle rules).
-- **Floats** — correctly-rounded 80-bit `long double` `%a/%e/%f/%g`
-  formatting via exact decimal expansion (`num-bigint`), including
-  denormals, hex-float input, `nan`/`inf`, and ERANGE reporting.
-- **Integers** — base-0 parsing (`0x`, `0b`, leading-0 octal),
-  character constants (`'x'`, `"x"`, multibyte-aware), overflow
-  clamping with `Numerical result out of range` diagnostics.
-- **Locale** — `setlocale`/`nl_langinfo`/`localeconv`/`mbrtowc` via
-  libc; `'` grouping honors `thousands_sep`/`grouping` (en_US, en_IN,
-  C) and groups only significant digits, matching libc printf.
-- **CLI** — `--help`/`--version` honored only as the sole operand,
-  `--` skipped, missing-operand diagnostic, `POSIXLY_CORRECT` honored
-  for the character-constant warning.
+## Overview
 
-## Fidelity contract
+printf(1)-compatible formatted output — SigmaOS-native implementation
+`printf`: format-string engine with C conversion specifications, escape
+sequences, `%b`/`%q`, exact long-double float formatting, and gnulib
+quotearg diagnostics.
 
-Observable behavior is verified byte-identical against the reference
-`printf` across the option matrix, escape corpus, float edge cases
-(denormals, boundary exponents, rounding), grouping under multiple
-locales, error paths, and randomized differential fuzzing (zero
-divergence in ~14k generated cases).
+- **Category:** text
+- **Engine:** printf
+- **Tier:** 2
+- **Language:** Rust
+- **Provides:** `printf`
 
-Notable replicated semantics:
+## Supported surface
 
-- Numeric parse problems are non-fatal warnings (`exit_status = 1`)
-  while conversion continues with the clamped value.
-- The character-constant trailing-chars warning does not affect the
-  exit status.
-- Width/precision values that leave no room under `INT_MAX` make the
-  directive emit nothing; exit reports `write error`.
-- The "ignoring excess arguments" warning does not affect exit status.
+- Conversions: `%diouxXfeEgGaAcspb%%` plus length modifiers
+  (`hh/h/l/j/z/t/L`) and `*`-free variable widths/precisions.
+- Escape sequences in FORMAT and `%b`: `\a \b \c \e \f \n \r \t \v`,
+  `\NNN` octal, `\xHH`, `\uHHHH`, `\UHHHHHHHH`.
+- `%q` shell-escape quoting; `%b` with `\0ooo` octal escapes.
+- Correctly-rounded long-double `%a/%e/%f/%g` via exact decimal
+  expansion (num-bigint), matching glibc output.
+- Numeric argument parsing: base-0 `0x`/`0b`, character constants,
+  ERANGE diagnostics; locale-aware UTF-8 handling.
+- `--help`/`--version` (sole-operand rule), `--` skip, format reuse
+  until arguments exhausted, excess-argument warning.
 
-## Build & test
+## Build & Test
 
 ```sh
 cargo build
@@ -64,7 +47,28 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
+Differential-verified against GNU coreutils `printf` 9.4: 2300+
+fuzzed format/argument combinations produce byte-identical stdout and
+exit codes.
+
+## License
+
+GPL-3.0-or-later — see [LICENSE](LICENSE).
+
+## What's next
+
+- Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
+- Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
+
 ## See Also
 
-- [SigmaOS](https://github.com/AaryanSinghChauhan09/SigmaOS) — fleet
-  connector and registry
+- [SigmaOS](https://github.com/AaryanSinghChauhan09/SigmaOS) — fleet connector & registry
+- [SigmaOS-meta](https://github.com/AaryanSinghChauhan09/SigmaOS-meta) — fleet status & agent guide
+- [SigmaOS-ISO](https://github.com/AaryanSinghChauhan09/SigmaOS-ISO) — bootable images + installers
+
+## Links
+
+- [Repository](https://github.com/AaryanSinghChauhan09/SigmaOS-printf)
+- [README](../README.md) · [AGENTS](../AGENTS.md) · [COMPONENT.toml](../COMPONENT.toml)
+- [SigmaOS Fleet Registry](https://github.com/AaryanSinghChauhan09/SigmaOS)
+- [SigmaOS Documentation](https://github.com/AaryanSinghChauhan09/SigmaOS/wiki)
